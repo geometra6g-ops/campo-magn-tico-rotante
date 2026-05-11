@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Campo magnético rotante de Tesla — Maximática</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg: #0e1116;
+    --bg-card: #161b22;
+    --bg-card-2: #1c222b;
+    --border: #2a313c;
+    --border-strong: #3a424f;
+    --text: #e6edf3;
+    --text-dim: #9ba6b3;
+    --text-faint: #6c7684;
+    --accent: #ff9500;
+    --accent-soft: rgba(255, 149, 0, 0.15);
+    --col-a: #ff5d6c;
+    --col-b: #5dd3a8;
+    --col-c: #4ea8ff;
+    --col-r: #ffae3a;
+    --success: #5dd3a8;
+    --warning: #ffae3a;
+    --danger: #ff5d6c;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; padding: 24px; }
+  .app { max-width: 1240px; margin: 0 auto; }
+  header { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .subtitle { font-size: 14px; color: var(--text-dim); margin: 0; }
+  .brand { display: inline-block; font-size: 11px; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 8px; font-weight: 500; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 9px 16px; font-size: 13px; background: transparent;
+    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; color: var(--text-dim);
+    font-family: var(--font-sans); transition: all 0.15s;
+  }
+  .tab-btn:hover { background: var(--bg-card); color: var(--text); }
+  .tab-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .tab-btn svg { width: 16px; height: 16px; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    margin-bottom: 18px; padding: 14px 16px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  }
+  button {
+    padding: 7px 14px; font-size: 13px; background: var(--bg-card-2);
+    border: 1px solid var(--border); border-radius: 7px; cursor: pointer;
+    color: var(--text); font-family: var(--font-sans);
+    display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+  }
+  button:hover { border-color: var(--border-strong); background: var(--bg-card); }
+  button:active { transform: scale(0.97); }
+  button svg { width: 14px; height: 14px; }
+
+  .ctrl-group { display: flex; align-items: center; gap: 10px; }
+  .ctrl-group label { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+  .ctrl-group .readout { font-size: 12px; font-family: var(--font-mono); color: var(--text); min-width: 44px; text-align: right; font-weight: 500; }
+  .ctrl-flex { flex: 1; min-width: 220px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; height: 4px;
+    background: var(--border); border-radius: 2px; outline: none; cursor: pointer;
+    flex: 1; min-width: 80px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    background: var(--accent); border-radius: 50%; cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px; background: var(--accent);
+    border-radius: 50%; cursor: pointer; border: none;
+  }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .grid-2d {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  }
+  @media (max-width: 880px) { .grid-2d { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+  .card-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 10px; line-height: 1.5; }
+
+  canvas.viz { width: 100%; height: auto; display: block; border-radius: 6px; background: var(--bg-card-2); }
+
+  .metric-label { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; font-weight: 500; }
+  .matrix-cell {
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.5;
+    padding: 7px 9px; background: var(--bg-card-2); border-radius: 6px; border: 1px solid var(--border);
+  }
+  .vec-cell {
+    display: flex; flex-direction: column; gap: 3px; padding: 7px 10px;
+    background: var(--bg-card-2); border: 1px solid var(--border); border-radius: 6px;
+    min-width: 64px; text-align: right; font-family: var(--font-mono); font-size: 12px;
+  }
+  .vec-out { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 500; }
+  .op { color: var(--text-faint); font-size: 13px; }
+
+  .matrix-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+
+  .invariant {
+    margin-top: auto; padding: 12px 14px;
+    background: var(--accent-soft); border: 1px solid var(--accent);
+    border-radius: 8px;
+  }
+  .invariant .lbl { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; font-weight: 600; }
+  .invariant .val { font-size: 14px; color: var(--accent); font-family: var(--font-mono); }
+  .invariant .note { font-size: 11px; color: var(--accent); opacity: 0.7; margin-top: 4px; }
+
+  .three-host {
+    width: 100%; height: 480px; border-radius: 8px;
+    background: linear-gradient(180deg, #0a0d12 0%, #161b22 100%);
+    position: relative; overflow: hidden; cursor: grab;
+  }
+  .three-host:active { cursor: grabbing; }
+  .three-host .hint {
+    position: absolute; bottom: 10px; left: 12px;
+    font-size: 11px; color: var(--text-faint); pointer-events: none;
+    background: rgba(0,0,0,0.5); padding: 4px 8px; border-radius: 4px;
+  }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat {
+    padding: 10px 12px; background: var(--bg-card-2);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .stat .lbl { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; font-weight: 500; }
+  .stat .val { font-size: 18px; font-weight: 500; font-family: var(--font-mono); color: var(--text); }
+  .stat.accent { background: var(--accent-soft); border-color: var(--accent); }
+  .stat.accent .lbl { color: var(--accent); }
+  .stat.accent .val { color: var(--accent); }
+
+  .legend-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
+  .legend-row span { display: flex; align-items: center; gap: 6px; color: var(--text-dim); }
+  .legend-row .dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  .pert-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .pert-grid { grid-template-columns: 1fr; } }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .slider-row label { font-size: 12px; color: var(--text-dim); min-width: 70px; }
+  .slider-row .readout { font-size: 12px; font-family: var(--font-mono); min-width: 44px; text-align: right; color: var(--text); }
+
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .preset-row button { font-size: 11px; padding: 5px 10px; }
+
+  .diag-box {
+    margin-top: auto; padding: 12px 14px;
+    background: var(--bg-card-2); border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .diag-box .lbl { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; font-weight: 500; }
+  .diag-box .msg { font-size: 13px; line-height: 1.5; }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+  .info-box {
+    font-size: 12px; color: var(--text-dim); padding: 10px 12px;
+    border-left: 2px solid var(--accent); background: var(--accent-soft);
+    border-radius: 0 6px 6px 0; line-height: 1.5;
+  }
+
+  footer { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-faint); text-align: center; }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="brand">Maximática · Matemática avanzada · 5° año</div>
+  <h1>El campo magnético rotante de Tesla</h1>
+  <p class="subtitle">Tres tensores en acción: del marco abc al plano αβ de Clarke al marco rotante dq de Park.</p>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="t2d">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 14l4-4 4 4 5-7"/></svg>
+    Tensores 2D
+  </button>
+  <button class="tab-btn" data-tab="t3d">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+    Estator 3D
+  </button>
+  <button class="tab-btn" data-tab="tpert">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h2l3-9 4 18 3-9h6"/></svg>
+    Perturbación
+  </button>
+</div>
+
+<div class="controls">
+  <button id="btn-play">
+    <svg id="ico-play-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    <span id="txt-play">Pausar</span>
+  </button>
+  <button id="btn-reset">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    Reiniciar
+  </button>
+  <div class="ctrl-group ctrl-flex">
+    <label>ωt</label>
+    <input type="range" min="0" max="720" value="0" step="1" id="wt-slider" />
+    <span class="readout" id="wt-readout">0°</span>
+  </div>
+  <div class="ctrl-group">
+    <label>Velocidad</label>
+    <input type="range" min="1" max="20" value="6" step="1" id="speed-slider" style="width: 100px;" />
+  </div>
+</div>
+
+<div id="view-t2d" class="view active">
+  <div class="grid-2d">
+    <div class="card">
+      <div class="card-title">Marco abc · tres senoides</div>
+      <div class="card-sub">Lo que ven las bobinas: tres ondas pulsantes desfasadas 120°.</div>
+      <canvas id="cv-abc" class="viz" width="640" height="220"></canvas>
+      <div class="legend-row">
+        <span><span class="dot" style="background: var(--col-a);"></span>Fase A (0°)</span>
+        <span><span class="dot" style="background: var(--col-b);"></span>Fase B (120°)</span>
+        <span><span class="dot" style="background: var(--col-c);"></span>Fase C (240°)</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Marco αβ · transformación de Clarke</div>
+      <div class="card-sub">Tres vectores se suman → uno solo dibuja una circunferencia.</div>
+      <canvas id="cv-ab" class="viz" width="640" height="420"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Marco dq · transformación de Park</div>
+      <div class="card-sub">Sistema rotante solidario al campo. El vector queda inmóvil sobre el eje d.</div>
+      <canvas id="cv-dq" class="viz" width="640" height="420"></canvas>
+    </div>
+    <div class="card" style="display: flex; flex-direction: column;">
+      <div class="card-title">Tensores en vivo</div>
+      <div class="card-sub">Aplicaciones lineales que cambian de marco de referencia.</div>
+
+      <div class="metric-label">Clarke · abc → αβ</div>
+      <div class="matrix-row">
+        <div id="vec-abc" class="vec-cell"></div>
+        <span class="op">×</span>
+        <div class="matrix-cell">
+          <div>⅔·[ 1   −½   −½ ]</div>
+          <div>⅔·[ 0  √3/2 −√3/2 ]</div>
+        </div>
+        <span class="op">=</span>
+        <div id="vec-ab" class="vec-cell vec-out"></div>
+      </div>
+
+      <div class="metric-label">Park · αβ → dq</div>
+      <div class="matrix-row">
+        <div id="vec-ab2" class="vec-cell"></div>
+        <span class="op">×</span>
+        <div id="park-matrix" class="matrix-cell"></div>
+        <span class="op">=</span>
+        <div id="vec-dq" class="vec-cell vec-out"></div>
+      </div>
+
+      <div class="invariant">
+        <div class="lbl">Invariante</div>
+        <div class="val">|B| = <span id="modulo">1.000</span> · B<sub>max</sub></div>
+        <div class="note">El módulo se conserva en los tres marcos.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="view-t3d" class="view">
+  <div class="grid-2d" style="grid-template-columns: 1.4fr 1fr;">
+    <div class="card">
+      <div class="card-title">Estator trifásico en 3D</div>
+      <div class="card-sub">Tres bobinas físicas a 0°, 120°, 240°. Cada barra es la magnitud pulsante B<sub>i</sub>(t).</div>
+      <div id="three-host" class="three-host">
+        <div class="hint">arrastrá para rotar la cámara</div>
+      </div>
+    </div>
+    <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
+      <div>
+        <div class="card-title">¿Qué estás viendo?</div>
+        <div class="card-sub" style="margin-bottom: 0;">
+          Los tres anillos coloreados son las bobinas A, B, C. La barra que sale de cada una es su campo pulsante: crece, se achica, cambia de signo. La flecha naranja al centro es la suma vectorial: gira a velocidad ω, con módulo constante.
+        </div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="lbl">B<sub>A</sub></div>
+          <div class="val" id="m-ba">+1.000</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">B<sub>B</sub></div>
+          <div class="val" id="m-bb">−0.500</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">B<sub>C</sub></div>
+          <div class="val" id="m-bc">−0.500</div>
+        </div>
+        <div class="stat accent">
+          <div class="lbl">|B<sub>res</sub>|</div>
+          <div class="val" id="m-bres">1.000</div>
+        </div>
+      </div>
+      <div class="info-box">
+        Mirá las barras de las bobinas: ninguna gira, solo crecen y se achican. La rotación es una <span style="font-family: var(--font-mono);">propiedad emergente</span> de la suma vectorial.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="view-tpert" class="view">
+  <div class="pert-grid">
+    <div class="card">
+      <div class="card-title">Plano αβ con perturbación</div>
+      <div class="card-sub">Trayectoria del vector resultante cuando se rompe la simetría trifásica.</div>
+      <canvas id="cv-pert" class="viz" width="640" height="500"></canvas>
+    </div>
+    <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
+      <div>
+        <div class="card-title">Romper la simetría</div>
+        <div class="card-sub">Modulá la amplitud de cada fase y observá cómo el círculo se deforma.</div>
+      </div>
+      <div>
+        <div class="slider-row">
+          <label>Amp. A</label>
+          <input type="range" min="0" max="150" value="100" step="1" id="amp-a" />
+          <span class="readout" id="r-amp-a">1.00</span>
+        </div>
+        <div class="slider-row">
+          <label>Amp. B</label>
+          <input type="range" min="0" max="150" value="100" step="1" id="amp-b" />
+          <span class="readout" id="r-amp-b">1.00</span>
+        </div>
+        <div class="slider-row">
+          <label>Amp. C</label>
+          <input type="range" min="0" max="150" value="100" step="1" id="amp-c" />
+          <span class="readout" id="r-amp-c">1.00</span>
+        </div>
+      </div>
+      <div>
+        <div class="metric-label">Presets</div>
+        <div class="preset-row">
+          <button class="preset" data-a="100" data-b="100" data-c="100">Equilibrado</button>
+          <button class="preset" data-a="100" data-b="0" data-c="100">Sin fase B</button>
+          <button class="preset" data-a="100" data-b="0" data-c="0">Solo A (monofásico)</button>
+          <button class="preset" data-a="100" data-b="60" data-c="100">B atenuada</button>
+          <button class="preset" data-a="130" data-b="100" data-c="70">Desbalance</button>
+        </div>
+      </div>
+      <div class="diag-box">
+        <div class="lbl">Diagnóstico</div>
+        <div class="msg" id="pert-diag"><span class="status-dot" style="background: var(--success);"></span>Trifásico equilibrado → círculo perfecto.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Material didáctico — Maximática · Tesla, Clarke, Park y la geometría detrás del motor de inducción.
+</footer>
+
+</div>
+
+<script>
+(function(){
+  const TAU = Math.PI * 2;
+  const D2R = Math.PI / 180;
+
+  const COL = {
+    a: '#ff5d6c', b: '#5dd3a8', c: '#4ea8ff', r: '#ffae3a',
+    axis: 'rgba(230,237,243,0.25)', grid: 'rgba(230,237,243,0.06)',
+    text: '#9ba6b3', circ: 'rgba(255,174,58,0.45)'
+  };
+
+  const state = {
+    wt: 0, playing: true, speed: 6,
+    trail: [], pertTrail: [], activeTab: 't2d',
+    amp: { A: 1, B: 1, C: 1 }
+  };
+
+  const fmt = (v, d) => { d = d == null ? 3 : d; return (v >= 0 ? ' ' : '') + v.toFixed(d); };
+
+  function getPhases(wt) {
+    return {
+      aA: state.amp.A * Math.cos(wt * D2R),
+      aB: state.amp.B * Math.cos((wt - 120) * D2R),
+      aC: state.amp.C * Math.cos((wt - 240) * D2R)
+    };
+  }
+  function clarke(aA, aB, aC) {
+    return {
+      Balpha: (2/3) * (aA - 0.5*aB - 0.5*aC),
+      Bbeta:  (2/3) * (Math.sqrt(3)/2 * aB - Math.sqrt(3)/2 * aC)
+    };
+  }
+
+  const cvABC = document.getElementById('cv-abc');
+  const cvAB = document.getElementById('cv-ab');
+  const cvDQ = document.getElementById('cv-dq');
+  const cvPert = document.getElementById('cv-pert');
+  const ctxABC = cvABC.getContext('2d');
+  const ctxAB = cvAB.getContext('2d');
+  const ctxDQ = cvDQ.getContext('2d');
+  const ctxPert = cvPert.getContext('2d');
+
+  function drawArrow(ctx, x1, y1, x2, y2, color, lw) {
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const ah = 10;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - ah * Math.cos(ang - 0.4), y2 - ah * Math.sin(ang - 0.4));
+    ctx.lineTo(x2 - ah * Math.cos(ang + 0.4), y2 - ah * Math.sin(ang + 0.4));
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawABC() {
+    const W = cvABC.width, H = cvABC.height;
+    ctxABC.clearRect(0, 0, W, H);
+    const pad = 28, x0 = pad, x1 = W - pad, yMid = H / 2;
+    const amp = (H - 2 * pad) / 2 - 6;
+    ctxABC.strokeStyle = COL.axis; ctxABC.lineWidth = 1;
+    ctxABC.beginPath(); ctxABC.moveTo(x0, yMid); ctxABC.lineTo(x1, yMid); ctxABC.stroke();
+    ctxABC.strokeStyle = COL.grid;
+    ctxABC.beginPath();
+    for (let k = -1; k <= 1; k += 0.5) {
+      const yy = yMid - k * amp;
+      ctxABC.moveTo(x0, yy); ctxABC.lineTo(x1, yy);
+    }
+    ctxABC.stroke();
+    const drawWave = (offsetDeg, color) => {
+      ctxABC.strokeStyle = color; ctxABC.lineWidth = 2;
+      ctxABC.beginPath();
+      const N = 360;
+      for (let i = 0; i <= N; i++) {
+        const ang = (i / N) * 720;
+        const v = Math.cos((ang - offsetDeg) * D2R);
+        const xx = x0 + (i / N) * (x1 - x0);
+        const yy = yMid - v * amp;
+        if (i === 0) ctxABC.moveTo(xx, yy); else ctxABC.lineTo(xx, yy);
+      }
+      ctxABC.stroke();
+    };
+    drawWave(0, COL.a); drawWave(120, COL.b); drawWave(240, COL.c);
+    const tFrac = state.wt / 720;
+    const xT = x0 + tFrac * (x1 - x0);
+    ctxABC.strokeStyle = COL.text; ctxABC.lineWidth = 1.5;
+    ctxABC.setLineDash([4, 4]);
+    ctxABC.beginPath(); ctxABC.moveTo(xT, pad); ctxABC.lineTo(xT, H - pad); ctxABC.stroke();
+    ctxABC.setLineDash([]);
+    const ph = getPhases(state.wt);
+    [['A', ph.aA, COL.a], ['B', ph.aB, COL.b], ['C', ph.aC, COL.c]].forEach(([_, v, col]) => {
+      ctxABC.fillStyle = col;
+      ctxABC.beginPath(); ctxABC.arc(xT, yMid - v * amp, 4.5, 0, TAU); ctxABC.fill();
+    });
+  }
+
+  function drawAB() {
+    const W = cvAB.width, H = cvAB.height;
+    ctxAB.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+    const scale = Math.min(W, H) / 2 * 0.78;
+    ctxAB.strokeStyle = COL.grid; ctxAB.lineWidth = 1;
+    for (let g = -1; g <= 1; g += 0.5) {
+      ctxAB.beginPath(); ctxAB.moveTo(cx - scale, cy + g * scale); ctxAB.lineTo(cx + scale, cy + g * scale); ctxAB.stroke();
+      ctxAB.beginPath(); ctxAB.moveTo(cx + g * scale, cy - scale); ctxAB.lineTo(cx + g * scale, cy + scale); ctxAB.stroke();
+    }
+    ctxAB.strokeStyle = COL.axis;
+    ctxAB.beginPath();
+    ctxAB.moveTo(cx - scale, cy); ctxAB.lineTo(cx + scale, cy);
+    ctxAB.moveTo(cx, cy - scale); ctxAB.lineTo(cx, cy + scale);
+    ctxAB.stroke();
+    [[0, COL.a, 'A'], [120, COL.b, 'B'], [240, COL.c, 'C']].forEach(([deg, col, lbl]) => {
+      const a = deg * D2R;
+      ctxAB.strokeStyle = col + '55';
+      ctxAB.setLineDash([3, 4]); ctxAB.lineWidth = 1;
+      ctxAB.beginPath();
+      ctxAB.moveTo(cx, cy);
+      ctxAB.lineTo(cx + Math.cos(a) * scale * 0.95, cy - Math.sin(a) * scale * 0.95);
+      ctxAB.stroke();
+      ctxAB.setLineDash([]);
+      ctxAB.fillStyle = col; ctxAB.font = '12px sans-serif';
+      ctxAB.fillText(lbl, cx + Math.cos(a) * scale * 1.04, cy - Math.sin(a) * scale * 1.04);
+    });
+    ctxAB.strokeStyle = COL.circ; ctxAB.lineWidth = 2;
+    ctxAB.beginPath();
+    state.trail.forEach((p, i) => {
+      const xx = cx + p.x * scale; const yy = cy - p.y * scale;
+      if (i === 0) ctxAB.moveTo(xx, yy); else ctxAB.lineTo(xx, yy);
+    });
+    ctxAB.stroke();
+    const ph = getPhases(state.wt);
+    drawArrow(ctxAB, cx, cy, cx + ph.aA * scale, cy, COL.a, 1.5);
+    drawArrow(ctxAB, cx, cy, cx + ph.aB * Math.cos(120*D2R) * scale, cy - ph.aB * Math.sin(120*D2R) * scale, COL.b, 1.5);
+    drawArrow(ctxAB, cx, cy, cx + ph.aC * Math.cos(240*D2R) * scale, cy - ph.aC * Math.sin(240*D2R) * scale, COL.c, 1.5);
+    const cl = clarke(ph.aA, ph.aB, ph.aC);
+    drawArrow(ctxAB, cx, cy, cx + cl.Balpha * scale, cy - cl.Bbeta * scale, COL.r, 3);
+    ctxAB.font = '12px sans-serif'; ctxAB.fillStyle = COL.text;
+    ctxAB.fillText('α', cx + scale + 4, cy + 4);
+    ctxAB.fillText('β', cx - 4, cy - scale - 4);
+    return cl;
+  }
+
+  function drawDQ(Balpha, Bbeta) {
+    const W = cvDQ.width, H = cvDQ.height;
+    ctxDQ.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+    const scale = Math.min(W, H) / 2 * 0.78;
+    ctxDQ.strokeStyle = COL.grid; ctxDQ.lineWidth = 1;
+    for (let g = -1; g <= 1; g += 0.5) {
+      ctxDQ.beginPath(); ctxDQ.moveTo(cx - scale, cy + g * scale); ctxDQ.lineTo(cx + scale, cy + g * scale); ctxDQ.stroke();
+      ctxDQ.beginPath(); ctxDQ.moveTo(cx + g * scale, cy - scale); ctxDQ.lineTo(cx + g * scale, cy + scale); ctxDQ.stroke();
+    }
+    ctxDQ.strokeStyle = COL.axis;
+    ctxDQ.beginPath();
+    ctxDQ.moveTo(cx - scale, cy); ctxDQ.lineTo(cx + scale, cy);
+    ctxDQ.moveTo(cx, cy - scale); ctxDQ.lineTo(cx, cy + scale);
+    ctxDQ.stroke();
+    const theta = state.wt * D2R;
+    const Bd =  Math.cos(theta) * Balpha + Math.sin(theta) * Bbeta;
+    const Bq = -Math.sin(theta) * Balpha + Math.cos(theta) * Bbeta;
+    drawArrow(ctxDQ, cx, cy, cx + Bd * scale, cy - Bq * scale, COL.r, 3);
+    ctxDQ.font = '12px sans-serif'; ctxDQ.fillStyle = COL.text;
+    ctxDQ.fillText('d', cx + scale + 4, cy + 4);
+    ctxDQ.fillText('q', cx - 4, cy - scale - 4);
+    ctxDQ.font = '12px sans-serif'; ctxDQ.fillStyle = COL.r;
+    ctxDQ.fillText('Bd = ' + Bd.toFixed(3), cx + 14, cy + 20);
+    ctxDQ.fillText('Bq = ' + Bq.toFixed(3), cx + 14, cy + 38);
+    return { Bd, Bq };
+  }
+
+  function updateMatrices(ph, cl, dq) {
+    document.getElementById('vec-abc').innerHTML = `<div>${fmt(ph.aA)}</div><div>${fmt(ph.aB)}</div><div>${fmt(ph.aC)}</div>`;
+    document.getElementById('vec-ab').innerHTML = `<div>${fmt(cl.Balpha)}</div><div>${fmt(cl.Bbeta)}</div>`;
+    document.getElementById('vec-ab2').innerHTML = `<div>${fmt(cl.Balpha)}</div><div>${fmt(cl.Bbeta)}</div>`;
+    document.getElementById('vec-dq').innerHTML = `<div>${fmt(dq.Bd)}</div><div>${fmt(dq.Bq)}</div>`;
+    const c = Math.cos(state.wt * D2R);
+    const s = Math.sin(state.wt * D2R);
+    document.getElementById('park-matrix').innerHTML = `<div>[ ${fmt(c, 2)}  ${fmt(s, 2)} ]</div><div>[ ${fmt(-s, 2)}  ${fmt(c, 2)} ]</div>`;
+    const mod = Math.sqrt(cl.Balpha*cl.Balpha + cl.Bbeta*cl.Bbeta);
+    document.getElementById('modulo').textContent = mod.toFixed(3);
+  }
+
+  function drawPert() {
+    const W = cvPert.width, H = cvPert.height;
+    ctxPert.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+    const scale = Math.min(W, H) / 2 * 0.7;
+    ctxPert.strokeStyle = COL.grid; ctxPert.lineWidth = 1;
+    for (let g = -1.5; g <= 1.5; g += 0.5) {
+      ctxPert.beginPath(); ctxPert.moveTo(cx - scale*1.4, cy + g * scale); ctxPert.lineTo(cx + scale*1.4, cy + g * scale); ctxPert.stroke();
+      ctxPert.beginPath(); ctxPert.moveTo(cx + g * scale, cy - scale*1.4); ctxPert.lineTo(cx + g * scale, cy + scale*1.4); ctxPert.stroke();
+    }
+    ctxPert.strokeStyle = COL.axis;
+    ctxPert.beginPath();
+    ctxPert.moveTo(cx - scale*1.4, cy); ctxPert.lineTo(cx + scale*1.4, cy);
+    ctxPert.moveTo(cx, cy - scale*1.4); ctxPert.lineTo(cx, cy + scale*1.4);
+    ctxPert.stroke();
+    ctxPert.strokeStyle = 'rgba(155,166,179,0.3)';
+    ctxPert.setLineDash([2,4]);
+    ctxPert.beginPath(); ctxPert.arc(cx, cy, scale, 0, TAU); ctxPert.stroke();
+    ctxPert.setLineDash([]);
+    ctxPert.strokeStyle = COL.circ; ctxPert.lineWidth = 2;
+    ctxPert.beginPath();
+    state.pertTrail.forEach((p, i) => {
+      const xx = cx + p.x * scale; const yy = cy - p.y * scale;
+      if (i === 0) ctxPert.moveTo(xx, yy); else ctxPert.lineTo(xx, yy);
+    });
+    ctxPert.stroke();
+    const ph = getPhases(state.wt);
+    const cl = clarke(ph.aA, ph.aB, ph.aC);
+    drawArrow(ctxPert, cx, cy, cx + cl.Balpha * scale, cy - cl.Bbeta * scale, COL.r, 3);
+    ctxPert.font = '12px sans-serif'; ctxPert.fillStyle = COL.text;
+    ctxPert.fillText('α', cx + scale*1.4 + 4, cy + 4);
+    ctxPert.fillText('β', cx - 4, cy - scale*1.4 - 4);
+  }
+
+  function updatePertDiag() {
+    const a = state.amp.A, b = state.amp.B, c = state.amp.C;
+    const diag = document.getElementById('pert-diag');
+    let dot, msg;
+    if (Math.abs(a-1)<0.02 && Math.abs(b-1)<0.02 && Math.abs(c-1)<0.02) {
+      dot = 'var(--success)';
+      msg = 'Trifásico equilibrado → círculo perfecto, motor gira suave.';
+    } else if (b < 0.05 && c < 0.05) {
+      dot = 'var(--danger)';
+      msg = 'Monofásico puro → segmento sobre eje α. Sin campo rotante: el motor no arranca solo.';
+    } else if (b < 0.05 || c < 0.05 || a < 0.05) {
+      dot = 'var(--warning)';
+      msg = 'Falta una fase → elipse muy excéntrica. Par pulsante, vibraciones.';
+    } else {
+      dot = 'var(--warning)';
+      msg = 'Desbalance → trayectoria elíptica. Par no uniforme.';
+    }
+    diag.innerHTML = `<span class="status-dot" style="background: ${dot};"></span>${msg}`;
+  }
+
+  let three = null;
+  function initThree() {
+    if (three) return three;
+    if (typeof THREE === 'undefined') { console.error('Three.js no cargó'); return null; }
+    const host = document.getElementById('three-host');
+    const w = host.clientWidth, h = host.clientHeight;
+    if (w === 0 || h === 0) return null;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0d12);
+    scene.fog = new THREE.Fog(0x0a0d12, 8, 20);
+
+    const camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    host.appendChild(renderer.domElement);
+
+    const amb = new THREE.AmbientLight(0xffffff, 0.5);
+    scene.add(amb);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+    dir.position.set(5, 10, 5);
+    scene.add(dir);
+    const dir2 = new THREE.DirectionalLight(0x4ea8ff, 0.3);
+    dir2.position.set(-5, 3, -5);
+    scene.add(dir2);
+
+    const grid = new THREE.GridHelper(8, 16, 0x2a313c, 0x1c222b);
+    grid.position.y = -0.05;
+    scene.add(grid);
+
+    const stator = new THREE.Mesh(
+      new THREE.RingGeometry(2.0, 2.5, 64),
+      new THREE.MeshBasicMaterial({ color: 0x3a424f, side: THREE.DoubleSide, transparent: true, opacity: 0.4 })
+    );
+    stator.rotation.x = -Math.PI/2;
+    scene.add(stator);
+
+    const coilColors = [0xff5d6c, 0x5dd3a8, 0x4ea8ff];
+    const bars = [];
+    [0, 120, 240].forEach((deg, i) => {
+      const a = deg * D2R;
+      const cx = Math.cos(a) * 2.25;
+      const cz = -Math.sin(a) * 2.25;
+
+      const torus = new THREE.Mesh(
+        new THREE.TorusGeometry(0.45, 0.1, 16, 32),
+        new THREE.MeshStandardMaterial({ color: coilColors[i], roughness: 0.4, metalness: 0.3, emissive: coilColors[i], emissiveIntensity: 0.15 })
+      );
+      torus.position.set(cx, 0, cz);
+      torus.lookAt(0, 0, 0);
+      scene.add(torus);
+
+      const labelGeo = new THREE.SphereGeometry(0.08, 12, 8);
+      const labelMat = new THREE.MeshBasicMaterial({ color: coilColors[i] });
+      const label = new THREE.Mesh(labelGeo, labelMat);
+      label.position.set(cx * 1.25, 0.5, cz * 1.25);
+      scene.add(label);
+
+      const barGroup = new THREE.Group();
+      barGroup.position.set(cx, 0, cz);
+      barGroup.lookAt(0, 0, 0);
+      scene.add(barGroup);
+
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.12, 1),
+        new THREE.MeshStandardMaterial({ color: coilColors[i], roughness: 0.3, emissive: coilColors[i], emissiveIntensity: 0.4 })
+      );
+      bar.position.z = -0.5;
+      barGroup.add(bar);
+
+      const tip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.3, 16),
+        new THREE.MeshStandardMaterial({ color: coilColors[i], emissive: coilColors[i], emissiveIntensity: 0.5 })
+      );
+      tip.rotation.x = -Math.PI/2;
+      tip.position.z = -1.05;
+      barGroup.add(tip);
+
+      bars.push({ group: barGroup, bar, tip, baseAngle: a });
+    });
+
+    const resGroup = new THREE.Group();
+    scene.add(resGroup);
+    const resBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.18, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffae3a, emissive: 0xffae3a, emissiveIntensity: 0.6, roughness: 0.2 })
+    );
+    resBar.position.z = -0.5;
+    resGroup.add(resBar);
+    const resTip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.28, 0.45, 16),
+      new THREE.MeshStandardMaterial({ color: 0xffae3a, emissive: 0xffae3a, emissiveIntensity: 0.7 })
+    );
+    resTip.rotation.x = -Math.PI/2;
+    resTip.position.z = -1.1;
+    resGroup.add(resTip);
+
+    const trailMat = new THREE.LineBasicMaterial({ color: 0xffae3a, transparent: true, opacity: 0.6 });
+    const trailGeom = new THREE.BufferGeometry();
+    const trailLine = new THREE.Line(trailGeom, trailMat);
+    scene.add(trailLine);
+    const trailPoints = [];
+
+    let camAngH = -Math.PI / 4, camAngV = 0.55, camR = 7.5;
+    let dragging = false, lastX = 0, lastY = 0;
+
+    function updateCamera() {
+      camera.position.x = camR * Math.cos(camAngV) * Math.cos(camAngH);
+      camera.position.z = camR * Math.cos(camAngV) * Math.sin(camAngH);
+      camera.position.y = camR * Math.sin(camAngV);
+      camera.lookAt(0, 0, 0);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+      renderer.domElement.setPointerCapture(e.pointerId);
+    });
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      camAngH -= dx * 0.008;
+      camAngV = Math.max(-1.3, Math.min(1.4, camAngV + dy * 0.008));
+      updateCamera();
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      dragging = false;
+      try { renderer.domElement.releasePointerCapture(e.pointerId); } catch(_) {}
+    });
+    renderer.domElement.addEventListener('wheel', e => {
+      e.preventDefault();
+      camR = Math.max(4, Math.min(15, camR + e.deltaY * 0.005));
+      updateCamera();
+    }, { passive: false });
+
+    window.addEventListener('resize', () => {
+      const w2 = host.clientWidth, h2 = host.clientHeight;
+      if (w2 === 0 || h2 === 0) return;
+      camera.aspect = w2/h2;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w2, h2);
+    });
+
+    three = { scene, camera, renderer, bars, resGroup, trailLine, trailPoints };
+    return three;
+  }
+
+  function updateThree() {
+    if (!three) three = initThree();
+    if (!three) return;
+    const ph = getPhases(state.wt);
+    const cl = clarke(ph.aA, ph.aB, ph.aC);
+    const phasesArr = [ph.aA, ph.aB, ph.aC];
+    three.bars.forEach((b, i) => {
+      const v = phasesArr[i];
+      const len = Math.abs(v) * 1.4;
+      const sign = v >= 0 ? 1 : -1;
+      b.bar.scale.z = Math.max(0.001, len);
+      b.bar.position.z = -sign * len / 2;
+      b.tip.position.z = -sign * (len + 0.15);
+      b.tip.rotation.x = sign > 0 ? -Math.PI/2 : Math.PI/2;
+      b.bar.visible = len > 0.02;
+      b.tip.visible = len > 0.02;
+    });
+    const angle = Math.atan2(cl.Bbeta, cl.Balpha);
+    const mag = Math.sqrt(cl.Balpha*cl.Balpha + cl.Bbeta*cl.Bbeta);
+    const len = mag * 1.8;
+    three.resGroup.rotation.set(0, -angle - Math.PI/2, 0);
+    three.resGroup.children[0].scale.z = Math.max(0.001, len);
+    three.resGroup.children[0].position.z = -len / 2;
+    three.resGroup.children[1].position.z = -(len + 0.2);
+    three.trailPoints.push(new THREE.Vector3(cl.Balpha * 1.8, 0.05, -cl.Bbeta * 1.8));
+    if (three.trailPoints.length > 200) three.trailPoints.shift();
+    three.trailLine.geometry.setFromPoints(three.trailPoints);
+    document.getElementById('m-ba').textContent = (ph.aA >= 0 ? '+' : '') + ph.aA.toFixed(3);
+    document.getElementById('m-bb').textContent = (ph.aB >= 0 ? '+' : '') + ph.aB.toFixed(3);
+    document.getElementById('m-bc').textContent = (ph.aC >= 0 ? '+' : '') + ph.aC.toFixed(3);
+    document.getElementById('m-bres').textContent = mag.toFixed(3);
+    three.renderer.render(three.scene, three.camera);
+  }
+
+  function render() {
+    const ph = getPhases(state.wt);
+    const cl = clarke(ph.aA, ph.aB, ph.aC);
+    if (state.activeTab === 't2d') {
+      drawABC();
+      drawAB();
+      state.trail.push({ x: cl.Balpha, y: cl.Bbeta });
+      if (state.trail.length > 360) state.trail.shift();
+      const dq = drawDQ(cl.Balpha, cl.Bbeta);
+      updateMatrices(ph, cl, dq);
+    } else if (state.activeTab === 't3d') {
+      updateThree();
+    } else if (state.activeTab === 'tpert') {
+      state.pertTrail.push({ x: cl.Balpha, y: cl.Bbeta });
+      if (state.pertTrail.length > 720) state.pertTrail.shift();
+      drawPert();
+      updatePertDiag();
+    }
+    document.getElementById('wt-readout').textContent = Math.round(state.wt) + '°';
+    document.getElementById('wt-slider').value = state.wt;
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      state.activeTab = tab;
+      document.getElementById('view-' + tab).classList.add('active');
+      state.trail = [];
+      state.pertTrail = [];
+      if (tab === 't3d') {
+        setTimeout(() => { initThree(); render(); }, 60);
+      } else {
+        render();
+      }
+    });
+  });
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    state.playing = !state.playing;
+    const ico = document.getElementById('ico-play-pause');
+    const txt = document.getElementById('txt-play');
+    if (state.playing) {
+      ico.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+      txt.textContent = 'Pausar';
+    } else {
+      ico.innerHTML = '<polygon points="5,3 19,12 5,21"/>';
+      txt.textContent = 'Reanudar';
+    }
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    state.wt = 0;
+    state.trail = [];
+    state.pertTrail = [];
+    if (three) three.trailPoints.length = 0;
+    render();
+  });
+  document.getElementById('wt-slider').addEventListener('input', (e) => {
+    state.wt = parseFloat(e.target.value);
+    state.trail = [];
+    state.pertTrail = [];
+    if (three) three.trailPoints.length = 0;
+    render();
+  });
+  document.getElementById('speed-slider').addEventListener('input', (e) => {
+    state.speed = parseFloat(e.target.value);
+  });
+
+  ['a','b','c'].forEach(k => {
+    const sl = document.getElementById('amp-' + k);
+    const out = document.getElementById('r-amp-' + k);
+    sl.addEventListener('input', () => {
+      state.amp[k.toUpperCase()] = parseFloat(sl.value) / 100;
+      out.textContent = state.amp[k.toUpperCase()].toFixed(2);
+      state.pertTrail = [];
+      state.trail = [];
+      if (three) three.trailPoints.length = 0;
+      render();
+    });
+  });
+  document.querySelectorAll('.preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ['a','b','c'].forEach(k => {
+        const v = parseFloat(btn.dataset[k]);
+        document.getElementById('amp-' + k).value = v;
+        state.amp[k.toUpperCase()] = v / 100;
+        document.getElementById('r-amp-' + k).textContent = (v/100).toFixed(2);
+      });
+      state.pertTrail = [];
+      state.trail = [];
+      if (three) three.trailPoints.length = 0;
+      render();
+    });
+  });
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = (now - last) / 1000;
+    last = now;
+    if (state.playing) {
+      state.wt = (state.wt + state.speed * 30 * dt) % 720;
+      render();
+    }
+    requestAnimationFrame(loop);
+  }
+  render();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
