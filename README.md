@@ -1,0 +1,1 @@
+# campo-magn-tico-rotante
